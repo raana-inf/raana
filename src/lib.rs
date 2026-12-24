@@ -357,13 +357,30 @@ pub fn has_ddk_host(target: GkiTarget, cfg: &config::RuntimeConfig) -> bool {
 
 pub fn fetch_project(project_root: &Path, manifest: &Manifest) -> Result<(), String> {
     let sdk_dir = project_root.join(".sdk");
+    let sdk_str = sdk_dir.to_str().ok_or("bad path")?;
     if !sdk_dir.join(".git").exists() {
         run_cmd(
             "git",
             &[
                 "clone",
+                "--filter=blob:none",
+                "--sparse",
                 "https://github.com/Dere3046/KMSDK.git",
-                sdk_dir.to_str().ok_or("bad path")?,
+                sdk_str,
+            ],
+            project_root,
+        )?;
+        run_cmd(
+            "git",
+            &[
+                "-C",
+                sdk_str,
+                "sparse-checkout",
+                "set",
+                "--no-cone",
+                "/libs.lst",
+                "/scripts/",
+                "/tools/",
             ],
             project_root,
         )?;
@@ -371,12 +388,7 @@ pub fn fetch_project(project_root: &Path, manifest: &Manifest) -> Result<(), Str
 
     run_cmd(
         "git",
-        &[
-            "-C",
-            sdk_dir.to_str().ok_or("bad path")?,
-            "checkout",
-            &manifest.sdk.kmsdk,
-        ],
+        &["-C", sdk_str, "checkout", &manifest.sdk.kmsdk],
         project_root,
     )?;
     let deps_lst = project_root.join("deps.lst");
